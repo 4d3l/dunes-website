@@ -76,7 +76,12 @@
         (function () {
             // The id-card travels in the URL fragment — it is never sent to
             // the server. This script only hands it to the Dunes app.
-            var code = location.hash.slice(1);
+            // Only a real id-card (zlib+base64) is ever handed on: anything
+            // else in the fragment could rewrite the intent:// link below
+            // (its own "#Intent;...;end" block, another fallback URL).
+            var raw = '';
+            try { raw = decodeURIComponent(location.hash.slice(1)); } catch (e) {}
+            var code = /^[A-Za-z0-9+\/=]{16,4096}$/.test(raw) ? encodeURIComponent(raw) : '';
             var isAndroid = /android/i.test(navigator.userAgent);
             var openBtn = document.getElementById('open-btn');
 

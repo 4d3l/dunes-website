@@ -8,9 +8,9 @@
   <!-- Modern Typography -->
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <!-- Chart.js CDN -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.4/dist/chart.umd.min.js" integrity="sha384-QNblkbyxBIEDBeWMlGbRmPym07awAt0w3j/IL6gBfgQ85NJYarUUYonyyUpT8zPS" crossorigin="anonymous"></script>
   <!-- Feather Icons CDN -->
-  <script src="https://unpkg.com/feather-icons"></script>
+  <script src="https://cdn.jsdelivr.net/npm/feather-icons@4.29.2/dist/feather.min.js" integrity="sha384-qEqAs1VsN9WH2myXDbiP2wGGIttL9bMRZBKCl54ZnzpDlVqbYANP9vMaoT/wvQcf" crossorigin="anonymous"></script>
   
   <style>
     :root {
@@ -980,13 +980,9 @@
 
     // Load auth
     window.onload = function() {
-      const urlParams = new URLSearchParams(window.location.search);
-      const urlPwd = urlParams.get('pwd');
-      
-      if (urlPwd) {
-        sessionStorage.setItem('dunes_dashboard_pwd', urlPwd);
-        window.history.replaceState({}, document.title, window.location.pathname);
-      }
+      // The password is never read from the page URL: a ?pwd= link lands in
+      // server logs and browser history. Type it once per browser session.
+      if (window.location.search) window.history.replaceState({}, document.title, window.location.pathname);
 
       const storedPwd = sessionStorage.getItem('dunes_dashboard_pwd');
       if (storedPwd) {
@@ -1009,7 +1005,7 @@
 
     async function authenticateAndLoad(password) {
       try {
-        const res = await fetch(`/api/stats?timeframe=30&pwd=${encodeURIComponent(password)}`);
+        const res = await fetch('/api/stats?timeframe=30', { headers: { Authorization: 'Bearer ' + password } });
         if (res.ok) {
           sessionStorage.setItem('dunes_dashboard_pwd', password);
           const lockScreen = document.getElementById('lock-screen');
@@ -1042,7 +1038,7 @@
       if (!password) return;
 
       try {
-        const res = await fetch(`/api/stats?timeframe=${timeframe}&pwd=${encodeURIComponent(password)}`);
+        const res = await fetch(`/api/stats?timeframe=${encodeURIComponent(timeframe)}`, { headers: { Authorization: 'Bearer ' + password } });
         if (res.ok) {
           const data = await res.json();
           renderDashboard(data);
@@ -1059,7 +1055,7 @@
     const DUNES_RELAY_URL = 'https://dunes-relay-1.onrender.com';
     async function fetchDunesApp(password) {
       try {
-        const res = await fetch(`${DUNES_RELAY_URL}/admin/overview?pwd=${encodeURIComponent(password)}`);
+        const res = await fetch(`${DUNES_RELAY_URL}/admin/overview`, { headers: { Authorization: 'Bearer ' + password } });
         if (!res.ok) {
           document.getElementById('app-registered-table').innerHTML =
             `<tr><td colspan="5" style="padding: 12px; color: #EF5350;">Relay stats unavailable (HTTP ${res.status}) — is DASHBOARD_PASSWORD set on the relay?</td></tr>`;

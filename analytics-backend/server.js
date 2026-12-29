@@ -244,25 +244,30 @@ app.post('/api/event', async (req, res) => {
 });
 
 // --- SECURITY MIDDLEWARE FOR STATS ---
+// The password comes ONLY from the DASHBOARD_PASSWORD env var — there is no
+// built-in default (this file is public; a default here is a published
+// password) — and ONLY in the Authorization header: a ?pwd= query string ends
+// up in request logs and browser history.
+const authFailures = { count: 0, since: 0 };
 function checkAuth(req, res, next) {
-  const password = process.env.DASHBOARD_PASSWORD || 'admin123';
-  
-  // Accept token in Authorization header or in the 'pwd' query parameter
-  const authHeader = req.headers['authorization'];
-  const queryPwd = req.query.pwd;
-  
-  let incomingToken = '';
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    incomingToken = authHeader.split(' ')[1];
-  } else if (queryPwd) {
-    incomingToken = queryPwd;
+  const password = process.env.DASHBOARD_PASSWORD;
+  if (!password) return res.status(503).json({ error: 'DASHBOARD_PASSWORD is not configured on the server.' });
+
+  // Wrong-password limiter (global, no client addresses kept): after 10 bad
+  // attempts in a minute, answer 429 until the window passes.
+  if (authFailures.count >= 10 && Date.now() - authFailures.since < 60000) {
+    return res.status(429).json({ error: 'Too many attempts. Try again in a minute.' });
   }
 
-  if (incomingToken === password) {
-    next();
-  } else {
-    res.status(401).json({ error: 'Unauthorized. Invalid dashboard password.' });
-  }
+  const authHeader = req.headers['authorization'] || '';
+  const given = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+  const a = crypto.createHash('sha256').update(given).digest();
+  const b = crypto.createHash('sha256').update(password).digest();
+  if (crypto.timingSafeEqual(a, b)) return next();
+
+  if (Date.now() - authFailures.since >= 60000) { authFailures.since = Date.now(); authFailures.count = 0; }
+  authFailures.count++;
+  res.status(401).json({ error: 'Unauthorized. Invalid dashboard password.' });
 }
 
 // --- STATS ENDPOINT FOR THE DASHBOARD ---
