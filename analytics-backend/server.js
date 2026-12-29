@@ -130,6 +130,14 @@ function parseUserAgent(uaString) {
 }
 
 // Session Hash generator (IP + UA + Date + Salt) to protect PII
+// Visitor hashes are salted so that a stored hash cannot be turned back into
+// an address by trying addresses. That only holds while the salt is secret:
+// the old fallback was a constant in this (public) repository. Without SALT
+// in the environment a random one is made for this run — still private, but
+// "returning visitor" counts then start again at every restart.
+const VISITOR_SALT = process.env.SALT || require('crypto').randomBytes(32).toString('hex');
+if (!process.env.SALT) console.warn('[analytics] SALT is not set: using a random salt for this run (set SALT to keep returning-visitor counts across restarts)');
+
 function generateSessionHash(ip, ua, salt = '') {
   const today = new Date().toISOString().split('T')[0]; // Reset session hash every 24h
   const data = `${ip}-${ua}-${today}-${salt}`;
@@ -170,7 +178,7 @@ app.post('/api/track', async (req, res) => {
     const { browser, device, isBot } = parseUserAgent(uaString);
 
     // 4. Generate privacy-safe daily session hash and persistent cross-day hash
-    const salt = process.env.SALT || 'dunes-secure-salt';
+    const salt = VISITOR_SALT;
     const sessionHash = generateSessionHash(ip, uaString, salt);
     const persistentHash = generatePersistentHash(ip, uaString, salt);
 
